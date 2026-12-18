@@ -47,6 +47,7 @@ EXCLUDED = {"mydef.h", "DEFAULT.h"}
 #  S: Protocol S, R: Protocol S (ROTEX)
 FAMILIES = {
     "Altherma 4(EPSK-EPSKS EPBX-EPSX-EPVX-EPVZ series 04-14kW).h": "G",
+    "Altherma 4(EPVX).h": "G",
     "Altherma(EBLA-EDLA D series 4-8kW Monobloc).h": "G",
     "Altherma(EBLA-EDLA D series 9-16kW Monobloc).h": "G",
     "Altherma(EGSAH-X-EWSAH-X-D series 6-10kW GEO3).h": "G",
@@ -98,7 +99,11 @@ MANUAL_ONLY = {"Altherma(HT EKHBRD-ERRQ series 11-16kW protocol S).h",
 # A protocol I model whose board also answers protocol S, with other values: its registries from this one up are
 # read with protocol S, in the same pass (the Altherma HT hydrobox, discussion #624). Such a definition must not
 # name a value in both halves: a name is one MQTT key.
-S_FROM = {"Altherma(HT EKHBRD-ERRQ series 11-16kW protocols I and S).h": 0x50}
+S_FROM = {"Altherma(HT EKHBRD-ERRQ series 11-16kW protocols I and S).h": 0x50,
+          "Altherma 4(EPVX).h": 0x50}
+
+S_TO = {"Altherma 4(EPVX).h": 0x60}
+
 # Told by the shape of their replies only (detect.h): an outdoor unit's port, whose registries the rules would read as
 # another model's
 SHAPE_ONLY = {"Altherma(HT ERRQ-ERSQ outdoor unit 11-16kW).h"}
@@ -407,8 +412,8 @@ def build():
         m = CAPACITY.search(name)
         low, high = (int(m.group(1)), int(m.group(2) or m.group(1))) if m else (0, 0)
         manual = name + ".h" in AS_ONLY or name + ".h" in MANUAL_ONLY or name + ".h" in SHAPE_ONLY
-        out.append("    {%s, '%s', '%s', %d, %d, %d, 0x%02x}," % (c_string(name), family, protocol, low, high, 1 if manual else 0,
-                                                             S_FROM.get(name + ".h", 0)))
+        out.append("    {%s, '%s', '%s', %d, %d, %d, 0x%02x, 0x%02x}," % (c_string(name), family, protocol, low, high, 1 if manual else 0,
+                                                             S_FROM.get(name + ".h", 0), S_TO.get(name + ".h", 0)))
     out.append("};")
     out.append("")
     out.append("static const char CATALOG_LABELS[] =")

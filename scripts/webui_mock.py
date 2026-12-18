@@ -90,7 +90,7 @@ class Device:
             "relays": {"therm_pin": -1, "therm_high": True, "cool_pin": -1, "cool_high": True, "sg1_pin": -1, "sg2_pin": -1, "sg_high": True, "safety_pin": -1, "safety_high": True},
             "output": {"one_topic": False, "one_topic_prefix": "espaltherma/OneATTR/", "json_table": False, "binary_num": False, "no_log": False, "debug_serial": False},
             "control": {"dhw_target": False, "lwt_target": False, "power_limit": LIMIT_ON},
-            "stats": {"enabled": True, "voltage": 230, "phases": 1, "aux_w": 0, "tz": 60},
+            "stats": {"enabled": True, "voltage": 230, "phases": 1, "aux_w": 0, "tz": 60, "altherma4EPVX": False},
             "admin": {"has_pwd": False},
             "telemetry": {"enabled": False, "install_id": "3f2a9c1be07d4411"},
         }

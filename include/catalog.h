@@ -19,6 +19,7 @@ struct CatalogModel
   uint8_t capMax;
   uint8_t asOnly;   // 1: only its AS number tells it (the same registries as another model): the rules never propose it
   uint8_t sFrom;    // a board that answers both protocols: its registries from this one up are read with protocol S (0: none)
+  uint8_t sTo;    // a board that answers both protocols: its registries from this one up are read with protocol S (0: none)
 };
 
 struct CatalogEntry

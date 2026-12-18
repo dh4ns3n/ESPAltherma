@@ -7,9 +7,9 @@
 
 // The protocol a registry is read with: the model's, or protocol S from sFrom up on a board that answers both and
 // keeps other values in each (the Altherma HT hydrobox: catalog.h CatalogModel::sFrom)
-inline char registryProtocol(uint8_t registry, char protocol, uint8_t sFrom)
+inline char registryProtocol(uint8_t registry, char protocol, uint8_t sFrom, uint8_t sTo)
 {
-  return protocol == 'I' && sFrom != 0 && registry >= sFrom ? 'S' : protocol;
+  return protocol == 'I' && sFrom != 0 && sTo != 0 && (registry >= sFrom && registry < sTo) ? 'S' : protocol;
 }
 
 // query() owns framing/checksum validation. Matching bytes left by a failed query are never evidence

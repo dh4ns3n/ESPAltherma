@@ -108,6 +108,7 @@ struct AppConfig
   float statsPowerFactor; // applied to the inverter's part of the estimate: 1 = apparent power, a meter gives the real one
   float statsBuhKW[2]; // the backup heater's kW per step, added while a step is on
   int16_t statsTz;    // minutes east of UTC, kept up to date by the web page: the day's counters reset at local midnight
+  bool statsAltherma4EPVX; // special mode for Altherma 4 H EPVX
   bool ctlLimitOn;    // a limit is applied from here, re-applied after a restart of the heat pump or of ESPAltherma
   float ctlLimitValue;
   int ctlLimitOrig;   // the unit's own enable byte, put back when the limit is switched off
@@ -204,6 +205,7 @@ void configDefaults(AppConfig &c)
   c.statsPowerFactor = 1;
   c.statsBuhKW[0] = c.statsBuhKW[1] = 3; // the common kits: 3 kW steps (a 9 kW kit has 3 and 6)
   c.statsTz = 0;
+  c.statsAltherma4EPVX = false;
   c.ctlLimitOn = false;
   c.ctlLimitValue = -1;
   c.ctlLimitOrig = -1;
@@ -338,6 +340,7 @@ void configToJson(const AppConfig &c, JsonDocument &doc, bool includeSecrets, bo
   stats["buh1_kw"] = c.statsBuhKW[0];
   stats["buh2_kw"] = c.statsBuhKW[1];
   stats["tz"] = c.statsTz;
+  stats["altherma4EPVX"] = c.statsAltherma4EPVX;
 
   JsonObject admin = doc["admin"].to<JsonObject>();
   admin["has_pwd"] = c.adminPwd[0] != 0;
@@ -522,6 +525,7 @@ void configFromJson(AppConfig &c, JsonVariantConst src, bool includeRuntime = fa
   readNum(src["stats"]["buh1_kw"], c.statsBuhKW[0]);
   readNum(src["stats"]["buh2_kw"], c.statsBuhKW[1]);
   readNum(src["stats"]["tz"], c.statsTz);
+  readNum(src["stats"]["altherma4EPVX"], c.statsAltherma4EPVX);
   if (c.statsPhases != 3)
     c.statsPhases = 1;
   if (!(c.statsPowerFactor >= 0.4f && c.statsPowerFactor <= 1.0f))

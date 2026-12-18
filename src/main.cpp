@@ -44,6 +44,7 @@ char registryIDs[32]; //Holds the registries to query
 // A board that answers both protocols, each with values of its own: the registries from this one up are read with
 // protocol S, the others with the model's protocol I (catalog.h CatalogModel::sFrom; 0: one protocol for all)
 static uint8_t protocolSFrom = 0;
+static uint8_t protocolSTo = 0;
 std::atomic<bool> registryOk[32]; // polling task publishes results while MQTT reads them
 bool registryEverOk[32]; // and those that answered at least once since the list was made
 std::atomic<bool> busy{false}; // OTA/main task publishes the gate; the heat-pump task observes it
@@ -242,10 +243,12 @@ void initLabels(){
     catalogLabels.clear();
     converter.setLabels(nullptr, 0);
     protocolSFrom = 0;
+    protocolSTo = 0xFF;
     return;
   }
   config.protocol = CATALOG_MODELS[model].protocol;
   protocolSFrom = CATALOG_MODELS[model].sFrom;
+  protocolSTo = CATALOG_MODELS[model].sTo;
   //Registries corrected with the layout of another definition
   CatalogFix fixes[CONFIG_MAX_FIXES];
   size_t fixCount = 0;
@@ -611,7 +614,7 @@ bool pollRegistries()
     watchdogHp();
     diii.hold(1500, diiiSleep); // a registry query must not land in a DIII E0 window
     unsigned char *buff = replies[i];
-    const char protocol = registryProtocol((uint8_t)registryIDs[i], config.protocol, protocolSFrom);
+    const char protocol = registryProtocol((uint8_t)registryIDs[i], config.protocol, protocolSFrom, protocolSTo);
     answered[i] = registryPoll((uint8_t)registryIDs[i], buff, REPLY_BUFFER_SIZE, protocol,
       [&]() { return queryRegistry(registryIDs[i], buff, protocol); },
       []() { mqttSerial.println("Retrying..."); hpDelay(1000); });
@@ -644,7 +647,7 @@ bool pollRegistries()
       continue;
     registryEverOk[i] = true;
     unsigned char *buff = replies[i];
-    const char protocol = registryProtocol((uint8_t)registryIDs[i], config.protocol, protocolSFrom);
+    const char protocol = registryProtocol((uint8_t)registryIDs[i], config.protocol, protocolSFrom, protocolSTo);
     size_t payloadLength = protocol == 'I' ? (buff[2] >= 2 ? buff[2] - 2 : 0) : get_reply_len(buff[0], 'S') - 2;
     converter.readRegistryValues(buff, protocol, payloadLength); //process all values from the register
     replyCache.update(protocol == 'I' ? buff[1] : buff[0], buff + (protocol == 'I' ? 3 : 1), payloadLength);
@@ -911,7 +914,7 @@ static void statsUpdate()
   in.inv = statsValue({"INV frequency", "INV Comp. Frequency"}, &stale);
   in.flow = statsValue({"Flow sensor"}, &stale);
   in.lw = statsValue({"Leaving water temp. before BUH", "Outlet Water Heat Exch. Temp.", "[HPSU] Tv inflow Temp", "Leaving water temp. (hydrobox)"}, &stale);
-  in.lwAfter = statsValue({"Leaving water temp. after BUH", "Outlet Water BUH Temp.", "[HPSU] Tvbh inflow Temp"}, &stale);
+  in.lwAfter = statsValue({"I/U Leaving water temp. after BUH", "O/U Leaving water temp. after BUH", "Leaving water temp. after BUH", "Outlet Water BUH Temp.", "[HPSU] Tvbh inflow Temp"}, &stale);
   in.inlet = statsValue({"Inlet water temp", "[HPSU] Tr return Temp"}, &stale);
   in.amp = statsValue({"INV primary current"}, &stale);
   in.volt = statsValue({"Voltage (N-phase)", "Voltage (V)"}, &stale); // the Hybrid names it without the phase
@@ -920,6 +923,36 @@ static void statsUpdate()
   in.defrost = statsFlag({"Defrost Operation"}, &stale);
   in.buh = statsFlag({"BUH Step1"}, &stale);
   in.buh2 = statsFlag({"BUH Step2"}, &stale);
+
+  if (config.statsAltherma4EPVX) //(epvx)
+  {
+    int iSV2 = statsFlag({"Solenoid Valve 2"}, &stale);
+    int iOTH = statsFlag({"O/U Thermostat"}, &stale);
+    int iBUH1 = statsFlag({"BUH Step1"}, &stale);
+
+    if ((iSV2 > 0) && (iOTH > 0))
+    {      
+      // DHW
+      if (iBUH1 == 0)
+      {
+        in.v3 = 1;
+      }
+      else
+      {
+        in.v3 = 0;
+      }
+    }
+    else
+    {
+      in.v3 = -1;
+    }
+
+    mqttSerial.printf("\nEPVX: iSV2=%d iOTH=%d iBUH1=%d -> in.v3=%d (stale=%d) \n",iSV2, iOTH, iBUH1, in.v3, stale);
+
+    in.buh = 0;
+  }
+  else mqttSerial.printf("no EPVX!\n");
+
   for (size_t i = 0; i < converter.activeCount; i++)
     if (strcasecmp(converter.activeLabels[i].label, "Operation Mode") == 0)
     {

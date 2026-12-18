@@ -139,7 +139,7 @@ bool queryRegistryUnlocked(char regID, unsigned char *buffer, char protocol)
     queryLength = 3;
   }
 
-  mqttSerial.printf("Querying register 0x%02x... ", regID);
+  mqttSerial.printf("Querying register 0x%02x (Protocol %c)... ", regID, protocol);
   //Sending command to serial
   MySerial.flush(SERIAL_FLUSH_TX_ONLY); //Prevent possible pending info on the read
   MySerial.write((uint8_t*) prep, queryLength);
