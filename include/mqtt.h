@@ -30,15 +30,48 @@ bool mqttValuesOverflow=false;
 std::atomic<bool> mqttValuesTooLarge{false};
 
 #include <WiFiClientSecure.h>
+#include "mqttguard.h"
 WiFiClient plainClient;
 WiFiClientSecure secureClient; // MQTT over TLS, a runtime option
 PubSubClient client;
 Client *mqttNet = &plainClient; // the network client under PubSubClient
 
+// What PubSubClient writes through: the network client, with one failed write ending all the following ones
+// (mqttguard.h). Everything else goes straight to the network client.
+class MqttLink : public Client
+{
+public:
+  int connect(IPAddress ip, uint16_t port) override
+  {
+    mqttWriteFailed = false; // a new connection starts clean
+    return mqttNet->connect(ip, port);
+  }
+  int connect(const char *host, uint16_t port) override
+  {
+    mqttWriteFailed = false;
+    return mqttNet->connect(host, port);
+  }
+  size_t write(uint8_t b) override { return write(&b, 1); }
+  size_t write(const uint8_t *buf, size_t size) override
+  {
+    return guardedWrite(mqttWriteFailed, size, [&]() { return mqttNet->write(buf, size); });
+  }
+  int available() override { return mqttNet->available(); }
+  int read() override { return mqttNet->read(); }
+  int read(uint8_t *buf, size_t size) override { return mqttNet->read(buf, size); }
+  int peek() override { return mqttNet->peek(); }
+  void flush() override { mqttNet->flush(); }
+  void stop() override { mqttNet->stop(); }
+  uint8_t connected() override { return mqttNet->connected(); }
+  operator bool() override { return (bool)*mqttNet; }
+};
+MqttLink mqttLink;
+
 extern Converter converter;
 extern CurveControl dhwControl, lwtControl, coolControl, addControl;
 extern LimitControl limitControl;
 static bool limitDiscoveryOn = false;   // the power limit entities are in Home Assistant
+bool limitBlocked = false;              // heat asked under the limit and the compressor stays off (limitwatch.h)
 static bool updateDiscoveryOn = false;  // the firmware update entity is in Home Assistant
 static LimitKind limitDiscoveryKind = LIMIT_POWER;
 
@@ -159,6 +192,7 @@ void setupMqttClient()
   haDeviceId = mqttTopics.deviceId;
   haDeviceName = mqttTopics.deviceName;
   haAttrTopic = mqttTopics.attr;
+  haLwtTopic = mqttTopics.lwt;
   mqttSerial.begin(&client, mqttTopics.log);
   if (config.mqttTls)
   {
@@ -166,14 +200,14 @@ void setupMqttClient()
     // If you want to be more secure here, you can use the CA certificate to allow the wifi client to verify the other party. NOTE: If you use the CA certificate here, then you need to make sure to update it here regulary!
     secureClient.setInsecure();
     secureClient.setTimeout(5);
-    client.setClient(secureClient);
     mqttNet = &secureClient;
+    client.setClient(mqttLink);
     Serial.printf("Wifi client timeout: %d\n", secureClient.getTimeout());
   }
   else
   {
-    client.setClient(plainClient);
     mqttNet = &plainClient;
+    client.setClient(mqttLink);
     Serial.printf("Wifi client timeout: %d\n", plainClient.getTimeout());
   }
   client.setBufferSize(MQTT_BUFFER_SIZE);
@@ -232,7 +266,7 @@ void sendValues()
   if (jsonbuff == nullptr)
     return; // no message for this poll (mqttValuesBegin)
   mqttSerial.printf("Sending values in MQTT.\n");
-#ifdef ARDUINO_M5Stick_C_Plus2
+#if defined(ARDUINO_M5Stick_C_Plus2) || defined(ARDUINO_M5Stick_S3)
   //Add Power values
   // getBatteryVoltage returns battery voltage [mV] as an int16_t
   float batteryVoltage = (float) M5.Power.getBatteryVoltage() / 1000; // convert to V as a float
@@ -811,13 +845,13 @@ void publishLimit()
   }
   if (ready)
   {
-    char value[16], attrs[160];
+    char value[16], attrs[192];
     float shown = c.on && c.value >= 0 ? c.value : c.limit;
     snprintf(value, sizeof(value), "%.1f", shown);
     mqttPublish(mqttTopics.limitState, value, true);
     mqttPublish(mqttTopics.limitOnState, c.on ? "ON" : "OFF", true);
-    snprintf(attrs, sizeof(attrs), "{\"active\":%.1f,\"unit_limit\":%.1f,\"enable\":%d,\"kind\":\"%s\",\"min\":%.1f,\"max\":%.1f}",
-             c.active, c.limit, c.enable, unit, c.minLimit, c.maxLimit);
+    snprintf(attrs, sizeof(attrs), "{\"active\":%.1f,\"unit_limit\":%.1f,\"enable\":%d,\"kind\":\"%s\",\"min\":%.1f,\"max\":%.1f,\"blocked\":%s}",
+             c.active, c.limit, c.enable, unit, c.minLimit, c.maxLimit, limitBlocked ? "true" : "false");
     mqttPublish(mqttTopics.limitAttrs, attrs, true);
   }
 }

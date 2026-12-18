@@ -57,13 +57,13 @@ The complete list is the [definitions](definitions) folder: one file per series.
 ## What you need
 
 - A Daikin Altherma or Altherma-based heat pump (ROTEX, HOVAL Belaria...)
-- An ESP32. *I recommend an M5StickC (Plus, Plus2): it has an integrated display, a magnet, fits well next to the board and is properly isolated. But any ESP32 of the list below works.* The ESP8266 is not supported anymore: keep [ESPAltherma 1.x](https://github.com/raomin/ESPAltherma/tree/v1) on it.
+- An ESP32. *I recommend an M5StickC (Plus, Plus2) or an M5StickS3: it has an integrated display, a magnet, fits well next to the board and is properly isolated. But any ESP32 of the list below works.* The ESP8266 is not supported anymore: keep [ESPAltherma 1.x](https://github.com/raomin/ESPAltherma/tree/v1) on it.
 - A 5 pin JST EH 2.5 mm connector (or 4 Dupont wires M-F)
 - A USB data cable (some cables only charge), and Chrome or Edge on a computer. 
 
 *That's all!*
 
-Supported boards: ESP32 DevKit (and most ESP32 boards), ESP32-C3, ESP32-C6 (experimental), ESP32-S3, M5StickC, M5StickC Plus, M5StickC Plus2, M5Stack Tough, M5Stack Atom Lite, WT32-ETH01 and Olimex ESP32-PoE.
+Supported boards: ESP32 DevKit (and most ESP32 boards), ESP32-C3, ESP32-C6 (experimental), ESP32-S3, M5StickC, M5StickC Plus, M5StickC Plus2, M5StickS3, M5Stack Tough, M5Stack Atom Lite, WT32-ETH01 and Olimex ESP32-PoE. The Atom Lite has no screen: its light breathes blue when all is well, amber when the broker or the heat pump does not answer, red while the board has no network.
 
 ## Step 1: Installing the firmware
 
@@ -103,6 +103,7 @@ The RX and TX pins of each board:
 | ESP32 DevKit, ESP32-S3 | GPIO 16 | GPIO 17 |
 | ESP32-C3, ESP32-C6 | GPIO 4 | GPIO 5 |
 | M5StickC, M5StickC Plus, M5StickC Plus2 | G36 | G26 |
+| M5StickS3 | G44 (top header) | G43 (top header) |
 | M5Stack Tough | G36 (Port B) | G26 (Port B) |
 | M5Stack Atom Lite | G26 (Grove) | G32 (Grove) |
 | WT32-ETH01 | GPIO 5 (RXD) | GPIO 17 (TXD) |
@@ -193,7 +194,7 @@ A third relay can stop the heat pump, for instance wired to a safety contact of 
 
 ## Power limit (experimental)
 
-The heat pump can be capped at a power (kW) or a current (A), the kind the installer set in the unit: ESPAltherma writes the installer's "power limitation" settings in the hydro board's working memory, continuous mode and limit 1, and the unit applies them within a cycle. For solar surplus or dynamic tariffs. Tick **Power limit** under **Settings → Experimental**: the home page gets a *Power limit* card, Home Assistant a `Power limit` number entity in the unit's kind and a `Power limit on` switch; on MQTT, a value on `espaltherma/power_limit/set` and `ON`/`OFF` on `espaltherma/power_limit/on/set`. Nothing is written in the unit's memory: a restart of the heat pump brings its own settings back, and ESPAltherma applies the limit again within two minutes. Under the compressor's minimum the unit stops it instead of running below, so the value has a floor (1 kW or 4 A). The addresses are known for the same hydro board softwares as the targets below, 18002904 tested on an EAVH16 and the others from the boards' software, each awaiting a first report; 20002202 and the other boards show "not available".
+The heat pump can be capped at a power (kW) or a current (A), the kind the installer set in the unit: ESPAltherma writes the installer's "power limitation" settings in the hydro board's working memory, continuous mode and limit 1, and the unit applies them within a cycle. For solar surplus or dynamic tariffs. Tick **Power limit** under **Settings → Experimental**: the home page gets a *Power limit* card, Home Assistant a `Power limit` number entity in the unit's kind and a `Power limit on` switch; on MQTT, a value on `espaltherma/power_limit/set` and `ON`/`OFF` on `espaltherma/power_limit/on/set`. Nothing is written in the unit's memory: a restart of the heat pump brings its own settings back, and ESPAltherma applies the limit again within two minutes. Under the compressor's minimum the unit stops it instead of running below, so the value has a floor (1 kW or 4 A). A limit that is too low for a cold start, or lower than the backup heater's step, can leave the unit without heat and without an error ([measured on a unit](doc/control.md#power-limit)): the card, the entity's `blocked` attribute and the event history say when heat is asked for under a limit and the compressor has not started for 15 minutes. The addresses are known for the same hydro board softwares as the targets below, 18002904 tested on an EAVH16 and the others from the boards' software, each awaiting a first report; 20002202 and the other boards show "not available".
 
 ## Hot water and leaving water targets (experimental)
 
